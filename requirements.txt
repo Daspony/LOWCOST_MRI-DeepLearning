@@ -3,3 +3,8 @@ numpy
 matplotlib
 ipywidgets
 jupyter
+
+# deepsets_pinn/ (arquitectura de referencia: DeepSets + física)
+torch
+pytorch-lightning
+comet-ml

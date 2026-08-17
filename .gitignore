@@ -1,5 +1,15 @@
 data/*
-!data/.gitkeep
 .venv/
 .ipynb_checkpoints/
 __pycache__/
+
+logs/
+*runs/
+*.ckpt
+stats.npz
+*_stats.npz
+*_pred.npz
+metrics.csv
+hparams.yaml
+.lock
+.comet.config
