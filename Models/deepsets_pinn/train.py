@@ -128,13 +128,18 @@ def _resolve_resume(mode, ckpt_dir):
 
 
 def build_trainer(args, ckpt_dir):
-    # Dos callbacks separados: uno solo para last.ckpt (resumable), otro solo para el
-    # mejor checkpoint por val_loss (filename fijo = run_tag, se sobreescribe con cada
-    # nuevo mejor).
-    last_cb = ModelCheckpoint(dirpath=ckpt_dir, save_last=True, save_top_k=0)
-    best_cb = ModelCheckpoint(dirpath=ckpt_dir, filename=args.run_tag,
-                               monitor="val_loss", mode="min", save_top_k=1)
-    callbacks = [EarlyStopping(monitor="val_loss", patience=PATIENCE, mode="min"), last_cb, best_cb]
+    # UN solo ModelCheckpoint, no dos: con `save_top_k=0` en una instancia separada,
+    # `save_last=True` de esa instancia nunca se dispara durante el entrenamiento — PL
+    # solo lo escribe como fallback en `on_train_end` (`_save_last_checkpoint` está
+    # condicionado a que `_save_topk_checkpoint` haya guardado algo en ese mismo step,
+    # y con `save_top_k=0` eso no pasa nunca). Un `kill -9` a mitad de entrenamiento
+    # deja `<run_tag>.ckpt` pero NO `last.ckpt`, rompiendo `--resume auto` (verificado).
+    # Con un solo callback (save_top_k=1, save_last=True) sí se actualiza `last.ckpt`
+    # en cada validación, porque el guardado del top-k en la MISMA instancia habilita
+    # el guardado de last.ckpt ese mismo step.
+    ckpt_cb = ModelCheckpoint(dirpath=ckpt_dir, filename=args.run_tag,
+                               monitor="val_loss", mode="min", save_top_k=1, save_last=True)
+    callbacks = [EarlyStopping(monitor="val_loss", patience=PATIENCE, mode="min"), ckpt_cb]
     if args.drive_mirror_dir:
         callbacks.append(DriveMirror(ckpt_dir, args.drive_mirror_dir))
 
@@ -155,7 +160,7 @@ def build_trainer(args, ckpt_dir):
     trainer = pl.Trainer(max_epochs=(3 if args.quick else EPOCHS), accelerator=args.accelerator,
                           devices="auto", callbacks=callbacks, logger=loggers,
                           enable_progress_bar=not args.no_progress, log_every_n_steps=10)
-    return trainer, best_cb
+    return trainer, ckpt_cb
 
 
 # --------------------------------------------------------------------------- #

@@ -67,9 +67,12 @@ def roi_mask_sphere(R_grid, *, r_mm):
 # --------------------------------------------------------------------------- #
 @register("rmse_mt")
 def rmse_mt(B_true, B_pred, R_grid, roi_mask=None, **_):
-    """RMSE en mT sobre las 3 componentes (y la ROI, si se pasa máscara)."""
+    """RMSE en mT sobre las 3 componentes (y la ROI, si se pasa máscara). `B_true`/
+    `B_pred` aceptan tanto `(N,J,3)` (varias muestras) como `(J,3)` (una sola, ver
+    `evaluate.dump_fixed_samples`) — `roi_mask` siempre indexa el eje de puntos
+    (penúltimo), no el primero."""
     if roi_mask is not None:
-        B_true, B_pred = B_true[:, roi_mask], B_pred[:, roi_mask]
+        B_true, B_pred = B_true[..., roi_mask, :], B_pred[..., roi_mask, :]
     return float(np.sqrt(np.mean((np.asarray(B_true) - np.asarray(B_pred)) ** 2)))
 
 
@@ -85,8 +88,8 @@ def ppm_mae(B_true, B_pred, R_grid, roi_mask=None, **_):
     muestra. Ojo: sin `roi_mask` (o con una grilla que se sale de la ROI física, ver
     el caso `-200:200` documentado en el README) esto se satura con puntos cerca de
     los imanes o casi-cero lejos del centro y deja de ser informativo."""
-    By_true = B_true[..., 1] if roi_mask is None else B_true[:, roi_mask, 1]
-    By_pred = B_pred[..., 1] if roi_mask is None else B_pred[:, roi_mask, 1]
+    By_true = B_true[..., 1] if roi_mask is None else B_true[..., roi_mask, 1]
+    By_pred = B_pred[..., 1] if roi_mask is None else B_pred[..., roi_mask, 1]
     return float(np.mean(np.abs(_ppm(By_true) - _ppm(By_pred))))
 
 
